@@ -677,13 +677,13 @@ $('#importFile').addEventListener('change',async e=>{
       for(const t of d.tabs)if(!have.has(t.id))state.tabs.push(t);
     }
     const ids=new Set(state.tabs.map(t=>t.id));
+    const target=(selTab&&selTab!=='__all'&&ids.has(selTab))?selTab:state.tabs[0].id;
     const map=new Map(state.items.map(i=>[i.id,i]));
     for(const it of items){
       const id=it.id||('imp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));
-      map.set(id,{...it,id,tabId:ids.has(it.tabId)?it.tabId:state.tabs[0].id});
+      map.set(id,{...it,id,tabId:ids.has(it.tabId)?it.tabId:target});
     }
     state.items=[...map.values()];
-    if(!state.items.some(i=>ids.has(i.tabId))){}
     persist();render();markBackedUp();
     closeSheet();
     alert(`已导入 ${items.length} 条（相同 id 的旧数据被覆盖）`);
