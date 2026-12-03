@@ -32,6 +32,7 @@
   --radius:14px;
   --shadow:0 1px 2px oklch(0% 0 0/.05),0 6px 18px oklch(0% 0 0/.06);
   --dur:160ms;
+  --sheet-ease:cubic-bezier(.32,.72,.34,1);
 }
 @media (prefers-color-scheme: dark){
   :root{
@@ -54,14 +55,16 @@
     --shadow:0 1px 2px oklch(0% 0 0/.4),0 6px 18px oklch(0% 0 0/.3);
   }
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;touch-action:manipulation}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%}
 body{
   margin:0;background:var(--bg);color:var(--ink);
   font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
   padding-bottom:calc(96px + env(safe-area-inset-bottom));
+  -webkit-user-select:none;user-select:none;
 }
+input,textarea{-webkit-user-select:text;user-select:text}
 button{font:inherit;color:inherit}
 header{
   position:sticky;top:0;z-index:10;
@@ -103,6 +106,7 @@ main{max-width:560px;margin:0 auto;padding:14px 16px 0}
   transition:transform var(--dur) ease;
 }
 .card:hover{transform:translateY(-1px)}
+.card:active{transform:scale(.985)}
 .card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .crow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .crow .amt{margin-left:auto;font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
@@ -149,16 +153,63 @@ main{max-width:560px;margin:0 auto;padding:14px 16px 0}
 .fab:active{transform:scale(.96)}
 .btn{
   padding:9px 14px;border-radius:10px;border:1px solid var(--line);
-  background:var(--surface);cursor:pointer;transition:filter var(--dur) ease;
+  background:var(--surface);cursor:pointer;
+  transition:filter var(--dur) ease,transform var(--dur) ease;
 }
 .btn:hover{filter:brightness(.97)}
+.btn:active{transform:scale(.97)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600}
 .btn.danger{color:var(--danger);border-color:color-mix(in oklab,var(--danger) 35%,var(--line))}
 .btn-sm{padding:6px 12px;font-size:13px;border-radius:9px}
-dialog{
-  border:none;border-radius:16px;padding:18px;width:min(92vw,420px);
-  background:var(--surface);color:var(--ink);box-shadow:var(--shadow);
+
+/* ---- 底部抽屉（原生 App bottom sheet） ---- */
+.backdrop{
+  position:fixed;inset:0;z-index:40;background:oklch(0% 0 0/.42);
+  opacity:0;transition:opacity .24s ease;
 }
+.backdrop.open{opacity:1}
+.sheet{
+  position:fixed;left:50%;bottom:0;z-index:45;
+  transform:translate(-50%,105%);
+  width:min(100%,560px);max-height:86vh;max-height:86dvh;overflow:auto;
+  background:var(--surface);color:var(--ink);
+  border-radius:22px 22px 0 0;
+  box-shadow:0 -10px 40px oklch(0% 0 0/.2);
+  padding:8px 18px calc(20px + env(safe-area-inset-bottom));
+  overscroll-behavior:contain;
+  transition:transform .3s var(--sheet-ease);
+}
+.sheet.open{transform:translate(-50%,0)}
+.sheet:focus{outline:none}
+.grip{width:40px;height:5px;border-radius:3px;background:var(--line);margin:4px auto 12px}
+body.locked{overflow:hidden}
+.sheet h2{margin:0 0 4px;font-size:16px}
+.sheet label{display:block;margin:12px 0 0}
+.sheet label>span,.fgroup>span{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
+.fgroup{display:block;margin:12px 0 0}
+.sheet input{
+  width:100%;padding:10px 12px;font-size:16px;border-radius:10px;
+  border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+}
+.sheet input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.sheet small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
+.chipset{display:flex;gap:8px;flex-wrap:wrap}
+.cchip{
+  padding:9px 16px;border-radius:99px;border:1.5px solid var(--line);
+  background:var(--surface-2);font-size:14px;font-weight:600;color:var(--muted);cursor:pointer;
+  transition:background var(--dur) ease,border-color var(--dur) ease,color var(--dur) ease,transform var(--dur) ease;
+}
+.cchip:active{transform:scale(.95)}
+.cchip.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.save-btn{display:block;width:100%;margin-top:10px;padding:13px 16px;font-size:16px;border-radius:13px}
+#formDlg{padding-bottom:0}
+.form-foot{
+  position:sticky;bottom:0;
+  margin:12px -18px 0;
+  padding:8px 18px calc(16px + env(safe-area-inset-bottom));
+  background:var(--surface);border-top:1px solid var(--line);
+}
+.form-foot .row{margin-top:0}
 
 .tabbar{
   display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;padding-bottom:4px;
@@ -177,20 +228,10 @@ dialog{
 .tchip.sel small{opacity:.9}
 .tchip.add,.tchip.manage{padding:7px 10px;font-weight:400}
 .trow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
-.trow input[type=text]{flex:1;padding:8px 10px;font-size:14px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--ink)}
+.trow input[type=text]{flex:1;min-width:0;padding:9px 10px;font-size:16px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--ink)}
 .trow input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
 .trow-n{font-size:12px;color:var(--muted);white-space:nowrap}
 
-dialog::backdrop{background:oklch(0% 0 0/.4)}
-dialog h2{margin:0 0 4px;font-size:16px}
-dialog label{display:block;margin:12px 0 0}
-dialog label>span{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}
-dialog input,dialog select{
-  width:100%;padding:10px 12px;font-size:16px;border-radius:10px;
-  border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
-}
-dialog input:focus,dialog select:focus{outline:2px solid var(--accent);outline-offset:1px}
-dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
 .hint{font-size:12px;color:var(--muted);margin:10px 0 0;min-height:1.2em}
 .row{display:flex;align-items:center;gap:8px;margin-top:18px}
 .row .grow{flex:1}
@@ -238,7 +279,10 @@ dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
   <small>数据加密在本机 · 忘了 PIN 可用备份文件恢复</small>
 </div>
 
-<dialog id="pinDlg" aria-labelledby="pinTitle">
+<div id="backdrop" class="backdrop" hidden></div>
+
+<section id="pinDlg" class="sheet" role="dialog" aria-modal="true" aria-labelledby="pinTitle" hidden>
+  <div class="grip" aria-hidden="true"></div>
   <h2 id="pinTitle">设置锁屏 PIN</h2>
   <label><span>输入 4-6 位数字 PIN</span><input id="pinNew" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
   <label><span>再输一遍确认</span><input id="pinAgain" type="password" inputmode="numeric" maxlength="6" autocomplete="off"></label>
@@ -248,20 +292,19 @@ dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
     <button type="button" id="pinCancel" class="btn">取消</button>
     <button type="button" id="pinSave" class="btn primary">保存</button>
   </div>
-</dialog>
+</section>
 
-<dialog id="formDlg" aria-labelledby="formTitle">
+<section id="formDlg" class="sheet" role="dialog" aria-modal="true" aria-labelledby="formTitle" hidden>
   <form id="f" novalidate>
+    <div class="grip" aria-hidden="true"></div>
     <h2 id="formTitle">添加存单</h2>
     <label><span>机构名称 *</span><input id="fBank" maxlength="50" placeholder="如：网商银行"></label>
-    <label><span>类型</span>
-      <select id="fType">
-        <option value="deposit">定期存款</option>
-        <option value="insurance">保险</option>
-        <option value="other">其他</option>
-      </select>
-    </label>
-    <label><span>所属分组</span><select id="fTab"></select></label>
+    <div class="fgroup"><span>类型</span>
+      <div id="fTypeChips" class="chipset" role="group" aria-label="类型"></div>
+    </div>
+    <div class="fgroup"><span>所属分组</span>
+      <div id="fTabChips" class="chipset" role="group" aria-label="所属分组"></div>
+    </div>
     <label><span>金额（元）*</span><input id="fAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="如 20000"></label>
     <label><span>年利率（%）*</span><input id="fRate" type="number" min="0" max="100" step="0.001" inputmode="decimal" placeholder="如 1.80"></label>
     <label><span>开始日期 *</span><input id="fStart" type="date"></label>
@@ -271,25 +314,29 @@ dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
       <small>自动口径：本金 × 年利率 × 实际天数 ÷ 365；银行有特殊计息规则时可手动修改</small>
     </label>
     <label><span>备注</span><input id="fNote" maxlength="100" placeholder="选填"></label>
-    <div class="row">
-      <button type="button" id="fDelete" class="btn danger" hidden>删除</button>
-      <span class="grow"></span>
-      <button type="button" id="fCancel" class="btn">取消</button>
-      <button type="submit" class="btn primary">保存</button>
+    <div class="form-foot">
+      <div class="row">
+        <button type="button" id="fDelete" class="btn danger" hidden>删除</button>
+        <span class="grow"></span>
+        <button type="button" id="fCancel" class="btn">取消</button>
+      </div>
+      <button type="submit" class="btn primary save-btn">保存</button>
     </div>
   </form>
-</dialog>
+</section>
 
-<dialog id="tabDlg" aria-labelledby="tabDlgTitle">
+<section id="tabDlg" class="sheet" role="dialog" aria-modal="true" aria-labelledby="tabDlgTitle" hidden>
+  <div class="grip" aria-hidden="true"></div>
   <h2 id="tabDlgTitle">管理分组</h2>
   <div id="tabRows"></div>
   <label><span>新建分组（如：lw / xz）</span><input id="tabNewName" maxlength="10" placeholder="如：lw"></label>
   <button type="button" id="tabNewBtn" class="btn btn-sm" style="margin-top:8px">添加分组</button>
   <div class="row"><span class="grow"></span><button type="button" id="tabDone" class="btn btn-sm primary">完成</button></div>
   <p class="hint">删除分组时，组内存单会自动移到第一个剩余分组。</p>
-</dialog>
+</section>
 
-<dialog id="dataDlg" aria-labelledby="dataTitle">
+<section id="dataDlg" class="sheet" role="dialog" aria-modal="true" aria-labelledby="dataTitle" hidden>
+  <div class="grip" aria-hidden="true"></div>
   <h2 id="dataTitle">数据管理<small id="bkStamp"></small></h2>
   <p class="hint">数据仅保存在本机浏览器（localStorage），页面不联网上传任何内容。换手机、清浏览器数据前，先「导出 JSON 备份」。</p>
   <div class="grid2">
@@ -303,7 +350,7 @@ dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
   </div>
   <input id="importFile" type="file" accept=".json,application/json" hidden>
   <div class="row"><span class="grow"></span><button id="dClose" class="btn btn-sm">关闭</button></div>
-</dialog>
+</section>
 
 <script>
 'use strict';
@@ -414,6 +461,46 @@ function render(){
   }
 }
 
+/* ---- 底部抽屉管理（替代原生 dialog，原生 App 手感） ---- */
+const sheetStack=[];
+const REDUCED=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+function openSheet(id){
+  const el=document.getElementById(id);
+  if(!el||sheetStack.some(s=>s.el===el))return;
+  document.body.classList.add('locked');
+  const bd=$('#backdrop');
+  bd.hidden=false;
+  bd.style.pointerEvents='';
+  el.hidden=false;
+  el.style.zIndex=String(45+sheetStack.length);
+  sheetStack.push({el});
+  el.tabIndex=-1;
+  try{el.focus({preventScroll:true})}catch{}
+  const show=()=>{bd.classList.add('open');el.classList.add('open')};
+  if(REDUCED)show();
+  else requestAnimationFrame(()=>requestAnimationFrame(show));
+}
+function closeSheet(now){
+  const top=sheetStack.pop();
+  if(!top)return;
+  const el=top.el,bd=$('#backdrop');
+  el.classList.remove('open');
+  const hideSheet=()=>{el.hidden=true};
+  if(now||REDUCED)hideSheet();
+  else setTimeout(hideSheet,320);
+  if(!sheetStack.length){
+    bd.classList.remove('open');
+    bd.style.pointerEvents='none';
+    const unlock=()=>{bd.hidden=true;document.body.classList.remove('locked')};
+    if(now||REDUCED)unlock();
+    else setTimeout(unlock,240);
+  }
+}
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&sheetStack.length){e.preventDefault();closeSheet()}
+});
+$('#backdrop').addEventListener('click',()=>closeSheet());
+
 let editing=null;
 let selTab='__all';
 function tabName(id){const t=state.tabs.find(t=>t.id===id);return t?t.name:'';}
@@ -440,34 +527,61 @@ function updateHint(){
     $('#calcHint').textContent='';
   }
 }
+
+/* ---- 类型 / 分组 chip 选择器（替代原生 select，避免 iOS 滚轮顶起页面） ---- */
+let formType='deposit';
+let formTab='';
+function renderTypeChips(){
+  $('#fTypeChips').innerHTML=Object.keys(TYPE_LABEL).map(v=>
+    `<button type="button" class="cchip${v===formType?' sel':''}" data-v="${v}" aria-pressed="${v===formType}">${TYPE_LABEL[v]}</button>`
+  ).join('');
+}
+function renderTabChips(){
+  $('#fTabChips').innerHTML=state.tabs.map(t=>
+    `<button type="button" class="cchip${t.id===formTab?' sel':''}" data-v="${t.id}" aria-pressed="${t.id===formTab}">${esc(t.name)}</button>`
+  ).join('');
+}
+$('#fTypeChips').addEventListener('click',e=>{
+  const b=e.target.closest('.cchip');
+  if(!b)return;
+  formType=b.dataset.v;
+  renderTypeChips();
+});
+$('#fTabChips').addEventListener('click',e=>{
+  const b=e.target.closest('.cchip');
+  if(!b)return;
+  formTab=b.dataset.v;
+  renderTabChips();
+});
+
 function openForm(id){
   editing=id||null;
   const it=id?state.items.find(i=>i.id===id):null;
   $('#formTitle').textContent=it?'编辑存单':'添加存单';
   $('#fBank').value=it?it.bank:'';
-  $('#fType').value=it?it.type:'deposit';
+  formType=it?it.type:'deposit';
   $('#fAmount').value=it?it.amount:'';
   $('#fRate').value=it?it.rate:'';
   $('#fStart').value=it?it.start:todayStr();
   $('#fEnd').value=it?it.end:'';
   $('#fInterest').value=it&&it.interest!=null?it.interest:'';
   $('#fNote').value=it?(it.note||''):'';
-  const sel=$('#fTab');
-  sel.innerHTML=state.tabs.map(t=>`<option value="${t.id}"${(it?it.tabId:selTab)!==t.id&&((it?it.tabId:selTab)!==t.id)?'':''} ${''}>${esc(t.name)}</option>`).join('');
   const cur=it?it.tabId:(selTab==='__all'?state.tabs[0].id:selTab);
-  sel.value=state.tabs.some(t=>t.id===cur)?cur:state.tabs[0].id;
+  formTab=state.tabs.some(t=>t.id===cur)?cur:state.tabs[0].id;
+  renderTypeChips();
+  renderTabChips();
   $('#fDelete').hidden=!it;
   updateHint();
-  $('#formDlg').showModal();
+  openSheet('formDlg');
 }
 ['fAmount','fRate','fStart','fEnd'].forEach(id=>$('#'+id).addEventListener('input',updateHint));
-$('#fCancel').onclick=()=>$('#formDlg').close();
+$('#fCancel').onclick=()=>closeSheet();
 $('#fDelete').onclick=()=>{
   if(!editing)return;
   if(!confirm('删除这条存单？'))return;
   state.items=state.items.filter(i=>i.id!==editing);
   persist();render();
-  $('#formDlg').close();
+  closeSheet();
 };
 $('#f').addEventListener('submit',e=>{
   e.preventDefault();
@@ -483,19 +597,19 @@ $('#f').addEventListener('submit',e=>{
   const raw=$('#fInterest').value.trim();
   const auto=autoInt({amount,rate,start,end});
   const interest=raw===''?null:(Math.abs(Number(raw)-auto)<0.005?null:Number(raw));
-  const tabId=state.tabs.some(t=>t.id===$('#fTab').value)?$('#fTab').value:state.tabs[0].id;
+  const tabId=state.tabs.some(t=>t.id===formTab)?formTab:state.tabs[0].id;
   if(editing){
     const it=state.items.find(i=>i.id===editing);
-    Object.assign(it,{bank,type:$('#fType').value,amount,rate,start,end,interest,note:$('#fNote').value.trim(),tabId});
+    Object.assign(it,{bank,type:formType,amount,rate,start,end,interest,note:$('#fNote').value.trim(),tabId});
   }else{
     state.items.push({
       id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,8)),
-      type:$('#fType').value,bank,amount,rate,start,end,interest,
+      type:formType,bank,amount,rate,start,end,interest,
       note:$('#fNote').value.trim(),created:todayStr(),tabId
     });
   }
   persist();render();
-  $('#formDlg').close();
+  closeSheet();
 });
 
 function download(name,mime,text){
@@ -571,7 +685,7 @@ $('#importFile').addEventListener('change',async e=>{
     state.items=[...map.values()];
     if(!state.items.some(i=>ids.has(i.tabId))){}
     persist();render();markBackedUp();
-    $('#dataDlg').close();
+    closeSheet();
     alert(`已导入 ${items.length} 条（相同 id 的旧数据被覆盖）`);
   }catch(err){
     alert('导入失败：'+err.message);
@@ -584,12 +698,12 @@ $('#btnClear').onclick=()=>{
     state=migrate({v:1,items:[]});
     selTab='__all';
     persist();render();
-    $('#dataDlg').close();
+    closeSheet();
   }
 };
-$('#btnData').onclick=()=>$('#dataDlg').showModal();
-$('#dClose').onclick=()=>$('#dataDlg').close();
-$('#tabDone').onclick=()=>$('#tabDlg').close();
+$('#btnData').onclick=()=>openSheet('dataDlg');
+$('#dClose').onclick=()=>closeSheet();
+$('#tabDone').onclick=()=>closeSheet();
 $('#tabNewName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTabFromDialog()}});
 $('#fab').onclick=()=>openForm();
 $('#groups').addEventListener('click',e=>{
@@ -614,8 +728,8 @@ tabBarEl.addEventListener('click',e=>{
 });
 function openTabManage(withAdd){
   renderTabRows(withAdd);
-  $('#tabNew').value='';
-  $('#tabDlg').showModal();
+  $('#tabNewName').value='';
+  openSheet('tabDlg');
 }
 function renderTabRows(withAdd){
   $('#tabRows').innerHTML=state.tabs.map(t=>{
@@ -684,7 +798,7 @@ async function verifyPin(pin){
 }
 function doLock(){
   if(!getPinRec())return;
-  document.querySelectorAll('dialog[open]').forEach(d=>d.close());
+  while(sheetStack.length)closeSheet(true);
   $('#lock').hidden=false;
   $('#lockPin').value='';$('#lockErr').textContent='';
   if(getFaceRec())tryUnlockFace();
@@ -749,15 +863,15 @@ $('#btnPin').onclick=()=>{
   $('#pinTitle').textContent=getPinRec()?'修改 PIN':'设置锁屏 PIN';
   $('#pinNew').value='';$('#pinAgain').value='';
   $('#pinHint').textContent='4-6 位数字。PIN 只在本机存哈希，无法找回；忘了只能用备份文件清空重建。';
-  $('#pinDlg').showModal();
+  openSheet('pinDlg');
 };
-$('#pinCancel').onclick=()=>$('#pinDlg').close();
+$('#pinCancel').onclick=()=>closeSheet();
 $('#pinSave').onclick=async()=>{
   const p1=$('#pinNew').value.trim(),p2=$('#pinAgain').value.trim();
   if(!/^\d{4,6}$/.test(p1)){$('#pinHint').textContent='PIN 需为 4-6 位数字';return}
   if(p1!==p2){$('#pinHint').textContent='两次输入不一致';return}
   await setPin(p1);
-  $('#pinDlg').close();
+  closeSheet();
   alert('PIN 已设置。下次打开、或切后台超过 1 分钟回来时需要输入。');
 };
 $('#btnPinOff').onclick=async()=>{
