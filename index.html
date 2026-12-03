@@ -354,7 +354,6 @@ function statusOf(it){
 }
 
 function render(){
-  renderTabs();
   const all=[...state.items].sort((a,b)=>a.end===b.end?b.amount-a.amount:(a.end<b.end?-1:1));
   const scope=selTab;
   const items=scope==='__all'?all:all.filter(i=>i.tabId===selTab);
