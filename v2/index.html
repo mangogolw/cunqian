@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="按兵不动V2">
-<link rel="apple-touch-icon" href="../icon-180.png?v=3">
+<link rel="apple-touch-icon" href="icon-180.png">
 <style>
 :root{
   --bg:oklch(96.5% 0.012 250);
@@ -159,11 +159,13 @@ main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top))
 .lock .lerr{color:var(--danger);font-size:13px;min-height:1.2em;margin:0}
 .lock small{color:var(--muted);font-size:12px}
 .btn-data{
-  position:absolute;top:9px;right:11px;z-index:5;
-  padding:4px 12px;border-radius:99px;border:none;
-  background:var(--accent-soft);
-  font-size:12px;font-weight:700;color:var(--accent);cursor:pointer;
+  position:absolute;top:8px;right:10px;z-index:5;
+  width:32px;height:32px;border-radius:10px;border:none;
+  background:var(--accent-soft);color:var(--accent);cursor:pointer;
+  display:grid;place-items:center;
+  transition:transform var(--dur) ease;
 }
+.btn-data:active{transform:scale(.94)}
 .fab{
   position:fixed;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:20;
   width:54px;height:54px;border-radius:50%;border:none;cursor:pointer;
@@ -275,7 +277,7 @@ body.locked{overflow:hidden}
 
 <main>
   <section class="summary" aria-label="汇总">
-    <button id="btnData" class="btn-data" aria-label="数据管理">数据</button>
+    <button id="btnData" class="btn-data" aria-label="数据管理" title="数据管理"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1 1 12 8.4a3.6 3.6 0 0 1 0 7.2z"/></svg></button>
     <div class="sum-grid">
       <div class="sum"><label>总本金（进行中）</label><div class="v"><span id="sPrincipal">0.00</span><small> 元</small></div></div>
       <div class="sum"><label>预期总收益</label><div class="v"><span id="sGain">0.00</span><small> 元</small></div></div>
