@@ -159,6 +159,28 @@ dialog{
   border:none;border-radius:16px;padding:18px;width:min(92vw,420px);
   background:var(--surface);color:var(--ink);box-shadow:var(--shadow);
 }
+
+.tabbar{
+  display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;padding-bottom:4px;
+  scrollbar-width:thin;
+}
+.tabbar::-webkit-scrollbar{height:5px}
+.tabbar::-webkit-scrollbar-thumb{background:var(--line);border-radius:3px}
+.tchip{
+  flex:none;display:flex;align-items:baseline;gap:4px;
+  padding:7px 13px;border-radius:99px;border:1.5px solid var(--line);
+  background:var(--surface);font-size:13.5px;font-weight:600;color:var(--muted);cursor:pointer;
+  transition:background var(--dur) ease,border-color var(--dur) ease,color var(--dur) ease;
+}
+.tchip small{font-weight:400;font-size:11px;opacity:.8;font-variant-numeric:tabular-nums}
+.tchip.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.tchip.sel small{opacity:.9}
+.tchip.add,.tchip.manage{padding:7px 10px;font-weight:400}
+.trow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.trow input[type=text]{flex:1;padding:8px 10px;font-size:14px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--ink)}
+.trow input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
+.trow-n{font-size:12px;color:var(--muted);white-space:nowrap}
+
 dialog::backdrop{background:oklch(0% 0 0/.4)}
 dialog h2{margin:0 0 4px;font-size:16px}
 dialog label{display:block;margin:12px 0 0}
@@ -193,6 +215,8 @@ dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
     </div>
     <p class="sum-foot" id="sFoot"></p>
   </section>
+
+  <div id="tabBar" class="tabbar" role="tablist" aria-label="分组"></div>
 
   <div id="groups"></div>
 
@@ -237,6 +261,7 @@ dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
         <option value="other">其他</option>
       </select>
     </label>
+    <label><span>所属分组</span><select id="fTab"></select></label>
     <label><span>金额（元）*</span><input id="fAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="如 20000"></label>
     <label><span>年利率（%）*</span><input id="fRate" type="number" min="0" max="100" step="0.001" inputmode="decimal" placeholder="如 1.80"></label>
     <label><span>开始日期 *</span><input id="fStart" type="date"></label>
@@ -253,6 +278,15 @@ dialog small{display:block;margin-top:4px;font-size:11.5px;color:var(--muted)}
       <button type="submit" class="btn primary">保存</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="tabDlg" aria-labelledby="tabDlgTitle">
+  <h2 id="tabDlgTitle">管理分组</h2>
+  <div id="tabRows"></div>
+  <label><span>新建分组（如：lw / xz）</span><input id="tabNewName" maxlength="10" placeholder="如：lw"></label>
+  <button type="button" id="tabNewBtn" class="btn btn-sm" style="margin-top:8px">添加分组</button>
+  <div class="row"><span class="grow"></span><button type="button" id="tabDone" class="btn btn-sm primary">完成</button></div>
+  <p class="hint">删除分组时，组内存单会自动移到第一个剩余分组。</p>
 </dialog>
 
 <dialog id="dataDlg" aria-labelledby="dataTitle">
@@ -279,6 +313,8 @@ const DAY=864e5;
 const $=s=>document.querySelector(s);
 const TYPE_LABEL={deposit:'定期存款',insurance:'保险',other:'其他'};
 const STATUS_META={active:['进行中','ok'],soon:['即将到期','warn'],matured:['已到期','dim']};
+const TAB_COLORS=[['#D6E8FA','#1B6AA8'],['#FCD5CE','#B03A2E'],['#EFD3F7','#7D3C98'],['#D4F0DC','#1E8449'],['#FFF0A8','#9A7D0A'],['#FFE0C7','#B9770E'],['#D1F2EB','#148F77'],['#FADBD8','#943126']];
+function tabColor(id){const i=tabIdx(id);return TAB_COLORS[(i<0?0:i)%TAB_COLORS.length]||['#eee','#333'];}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>Number(n||0).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
 const r2=n=>Math.round(n*100)/100;
@@ -289,15 +325,23 @@ const days=(s,e)=>Math.round((parseD(e)-parseD(s))/864e5);
 const autoInt=it=>r2(Number(it.amount)*Number(it.rate)/100*days(it.start,it.end)/365);
 const intOf=it=>(it.interest==null||it.interest==='')?autoInt(it):Number(it.interest);
 
+function migrate(d){
+  if(!d)return null;
+  if(!Array.isArray(d.items))return null;
+  const first='t'+Date.now().toString(36);
+  const tabs=Array.isArray(d.tabs)&&d.tabs.length?d.tabs:[{id:first,name:'默认'}];
+  const ids=new Set(tabs.map(t=>t.id));
+  const items=d.items.map(it=>Object.assign({},it,{tabId:ids.has(it.tabId)?it.tabId:tabs[0].id}));
+  return {v:1,items,tabs,tabSeq:tabs.length};
+}
 function load(){
   try{
     const raw=localStorage.getItem(KEY);
     if(!raw)return null;
-    const d=JSON.parse(raw);
-    return d&&Array.isArray(d.items)?d:null;
+    return migrate(JSON.parse(raw));
   }catch{return null}
 }
-let state=load()||{v:1,items:[]};
+let state=load()||migrate({v:1,items:[]});
 function persist(){
   try{localStorage.setItem(KEY,JSON.stringify(state))}
   catch{alert('本地保存失败（隐私模式或存储被禁用）。请立即导出备份，并改用 https 托管方式访问。')}
@@ -310,7 +354,10 @@ function statusOf(it){
 }
 
 function render(){
-  const items=[...state.items].sort((a,b)=>a.end===b.end?b.amount-a.amount:(a.end<b.end?-1:1));
+  renderTabs();
+  const all=[...state.items].sort((a,b)=>a.end===b.end?b.amount-a.amount:(a.end<b.end?-1:1));
+  const scope=selTab;
+  const items=scope==='__all'?all:all.filter(i=>i.tabId===selTab);
   const act=items.filter(i=>statusOf(i)!=='matured');
   const mat=items.filter(i=>statusOf(i)==='matured');
   const principal=act.reduce((s,i)=>s+Number(i.amount),0);
@@ -322,6 +369,7 @@ function render(){
   $('#sMonthly').textContent=fmt(monthly);
   $('#sFoot').textContent=`进行中 ${act.length} 笔 · 已到期 ${mat.length} 笔（到期利息合计 ${fmt(matInt)} 元）· 月收益口径：本金×年利率÷12`;
 
+  renderTabBar();
   const wrap=$('#groups');
   wrap.textContent='';
   if(!items.length){$('#empty').hidden=false;return}
@@ -349,8 +397,11 @@ function render(){
       const inte=intOf(it);
       const card=document.createElement('article');
       card.className='card';card.tabIndex=0;card.dataset.id=it.id;
+      const owner=scope==='__all'?(tabName(it.tabId)||'未分组'):null;
+      const oc=owner?tabColor(it.tabId):null;
       card.innerHTML=`
         <div class="crow">
+          ${owner?`<span class="chip" style="background:${oc[0]};color:${oc[1]}">${esc(owner)}</span>`:''}
           <span class="chip t-${esc(it.type)}">${TYPE_LABEL[it.type]||esc(it.type)}</span>
           <span class="chip s-${sc}">${sl}</span>
           <span class="amt">${fmt(it.amount)}<small> 元</small></span>
@@ -365,6 +416,21 @@ function render(){
 }
 
 let editing=null;
+let selTab='__all';
+function tabName(id){const t=state.tabs.find(t=>t.id===id);return t?t.name:'';}
+function tabIdx(id){return state.tabs.findIndex(t=>t.id===id);}
+function renderTabBar(){
+  const bar=$('#tabBar');
+  if(!bar)return;
+  const chips=[{id:'__all',name:'汇总'}].concat(state.tabs);
+  bar.innerHTML=chips.map(t=>{
+    const list=state.items.filter(i=>i.tabId===t.id);
+    const sum=list.reduce((s,i)=>s+Number(i.amount),0);
+    const sel=selTab===t.id;
+    return `<button type="button" class="tchip${sel?' sel':''}" data-tab="${t.id}">${esc(t.name)}<small>${list.length?fmt(sum):''}</small></button>`;
+  }).join('')+'<button type="button" class="tchip add" data-act="addTab">＋</button>'+
+  '<button type="button" class="tchip manage" data-act="manageTabs">管理</button>';
+}
 function updateHint(){
   const a=Number($('#fAmount').value),r=Number($('#fRate').value);
   const s=$('#fStart').value,e=$('#fEnd').value;
@@ -387,6 +453,10 @@ function openForm(id){
   $('#fEnd').value=it?it.end:'';
   $('#fInterest').value=it&&it.interest!=null?it.interest:'';
   $('#fNote').value=it?(it.note||''):'';
+  const sel=$('#fTab');
+  sel.innerHTML=state.tabs.map(t=>`<option value="${t.id}"${(it?it.tabId:selTab)!==t.id&&((it?it.tabId:selTab)!==t.id)?'':''} ${''}>${esc(t.name)}</option>`).join('');
+  const cur=it?it.tabId:(selTab==='__all'?state.tabs[0].id:selTab);
+  sel.value=state.tabs.some(t=>t.id===cur)?cur:state.tabs[0].id;
   $('#fDelete').hidden=!it;
   updateHint();
   $('#formDlg').showModal();
@@ -414,14 +484,15 @@ $('#f').addEventListener('submit',e=>{
   const raw=$('#fInterest').value.trim();
   const auto=autoInt({amount,rate,start,end});
   const interest=raw===''?null:(Math.abs(Number(raw)-auto)<0.005?null:Number(raw));
+  const tabId=state.tabs.some(t=>t.id===$('#fTab').value)?$('#fTab').value:state.tabs[0].id;
   if(editing){
     const it=state.items.find(i=>i.id===editing);
-    Object.assign(it,{bank,type:$('#fType').value,amount,rate,start,end,interest,note:$('#fNote').value.trim()});
+    Object.assign(it,{bank,type:$('#fType').value,amount,rate,start,end,interest,note:$('#fNote').value.trim(),tabId});
   }else{
     state.items.push({
       id:(crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2,8)),
       type:$('#fType').value,bank,amount,rate,start,end,interest,
-      note:$('#fNote').value.trim(),created:todayStr()
+      note:$('#fNote').value.trim(),created:todayStr(),tabId
     });
   }
   persist();render();
@@ -488,12 +559,18 @@ $('#importFile').addEventListener('change',async e=>{
         throw new Error(`第 ${k+1} 条缺少必填字段（bank/amount/start/end）`);
       }
     });
+    if(Array.isArray(d.tabs)&&d.tabs.length){
+      const have=new Set(state.tabs.map(t=>t.id));
+      for(const t of d.tabs)if(!have.has(t.id))state.tabs.push(t);
+    }
+    const ids=new Set(state.tabs.map(t=>t.id));
     const map=new Map(state.items.map(i=>[i.id,i]));
     for(const it of items){
       const id=it.id||('imp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));
-      map.set(id,{...it,id});
+      map.set(id,{...it,id,tabId:ids.has(it.tabId)?it.tabId:state.tabs[0].id});
     }
-    state={v:1,items:[...map.values()]};
+    state.items=[...map.values()];
+    if(!state.items.some(i=>ids.has(i.tabId))){}
     persist();render();markBackedUp();
     $('#dataDlg').close();
     alert(`已导入 ${items.length} 条（相同 id 的旧数据被覆盖）`);
@@ -505,13 +582,16 @@ $('#importFile').addEventListener('change',async e=>{
 });
 $('#btnClear').onclick=()=>{
   if(confirm(`确定清空全部 ${state.items.length} 条数据？不可撤销，建议先导出备份。`)){
-    state={v:1,items:[]};
+    state=migrate({v:1,items:[]});
+    selTab='__all';
     persist();render();
     $('#dataDlg').close();
   }
 };
 $('#btnData').onclick=()=>$('#dataDlg').showModal();
 $('#dClose').onclick=()=>$('#dataDlg').close();
+$('#tabDone').onclick=()=>$('#tabDlg').close();
+$('#tabNewName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTabFromDialog()}});
 $('#fab').onclick=()=>openForm();
 $('#groups').addEventListener('click',e=>{
   const c=e.target.closest('.card');
@@ -522,6 +602,59 @@ $('#groups').addEventListener('keydown',e=>{
     const c=e.target.closest('.card');
     if(c)openForm(c.dataset.id);
   }
+});
+
+const tabBarEl=$('#tabBar');
+tabBarEl.addEventListener('click',e=>{
+  const add=e.target.closest('[data-act="addTab"]');
+  const mg=e.target.closest('[data-act="manageTabs"]');
+  const chip=e.target.closest('[data-tab]');
+  if(add){openTabManage(true);return}
+  if(mg){openTabManage(false);return}
+  if(chip){selTab=chip.dataset.tab;render()}
+});
+function openTabManage(withAdd){
+  renderTabRows(withAdd);
+  $('#tabNew').value='';
+  $('#tabDlg').showModal();
+}
+function renderTabRows(withAdd){
+  $('#tabRows').innerHTML=state.tabs.map(t=>{
+    const n=state.items.filter(i=>i.tabId===t.id).length;
+    return `<div class="trow"><input type="text" value="${esc(t.name)}" maxlength="10" data-rename="${t.id}"><button type="button" class="btn danger btn-sm" data-del="${t.id}" ${state.tabs.length<=1?'disabled':''}>删除</button><small class="trow-n">${n} 笔</small></div>`;
+  }).join('');
+}
+function addTabFromDialog(){
+  const v=$('#tabNewName').value.trim();
+  if(!v){alert('请输入分组名称');return}
+  const id='t'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  state.tabs.push({id,name:v});
+  persist();render();renderTabRows();
+  $('#tabNewName').value='';
+}
+$('#tabRows').addEventListener('change',e=>{
+  const id=e.target.dataset.rename;
+  if(!id)return;
+  const t=state.tabs.find(t=>t.id===id);
+  const v=e.target.value.trim();
+  if(t&&v){t.name=v;persist();render()}
+});
+$('#tabRows').addEventListener('click',e=>{
+  const del=e.target.closest('[data-del]');
+  if(!del)return;
+  const id=del.dataset.del;
+  if(state.tabs.length<=1){alert('至少保留一个分组');return}
+  const n=state.items.filter(i=>i.tabId===id).length;
+  if(!confirm(`删除分组「${tabName(id)}」？组内 ${n} 条存单将移到第一个剩余分组。`))return;
+  const first=state.tabs.find(t=>t.id!==id);
+  state.items.forEach(i=>{if(i.tabId===id)i.tabId=first.id});
+  state.tabs=state.tabs.filter(t=>t.id!==id);
+  if(selTab===id)selTab='__all';
+  persist();renderTabRows(false);render();
+});
+document.addEventListener('click',e=>{
+  if(e.target.id==='tabNewBtn')addTabFromDialog();
+  if(e.target.id==='tabNewName')e.stopPropagation();
 });
 /* ---- 锁屏 PIN（A档：哈希门禁，防随手翻看） ---- */
 const KEY_PIN='cq-ledger.pin';
