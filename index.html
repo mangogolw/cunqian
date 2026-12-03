@@ -237,6 +237,8 @@ body.locked{overflow:hidden}
 .trow input[type=text]:focus{outline:2px solid var(--accent);outline-offset:1px}
 .trow-n{font-size:12px;color:var(--muted);white-space:nowrap}
 
+.opt-row{display:flex;gap:14px;margin:6px 0 0}
+.linkbtn{border:none;background:none;color:var(--muted);font-size:12.5px;padding:2px 0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .hint{font-size:12px;color:var(--muted);margin:10px 0 0;min-height:1.2em}
 .row{display:flex;align-items:center;gap:8px;margin-top:18px}
 .row .grow{flex:1}
@@ -314,15 +316,19 @@ body.locked{overflow:hidden}
       <label><span>金额（元）*</span><input id="fAmount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="如 20000"></label>
       <label><span>年利率（%）*</span><input id="fRate" type="number" min="0" max="100" step="0.001" inputmode="decimal" placeholder="如 1.80"></label>
     </div>
-    <div class="grid2">
       <label><span>开始日期 *</span><input id="fStart" type="date"></label>
       <label><span>到期日期 *</span><input id="fEnd" type="date"></label>
-    </div>
     <p class="hint" id="calcHint"></p>
+    <div class="opt-row">
+      <button type="button" class="linkbtn" id="tInt">✏️ 手动改利息</button>
+      <button type="button" class="linkbtn" id="tNote">✏️ 写备注</button>
+    </div>
+    <div id="advFold" hidden>
     <label><span>预计利息（元）</span><input id="fInterest" type="number" min="0" step="0.01" inputmode="decimal" placeholder="留空＝自动计算">
       <small>自动口径：本金 × 年利率 × 实际天数 ÷ 365；银行有特殊计息规则时可手动修改</small>
     </label>
     <label><span>备注</span><input id="fNote" maxlength="100" placeholder="选填"></label>
+    </div>
     <div class="form-foot">
       <div class="row">
         <button type="button" id="fDelete" class="btn danger" hidden>删除</button>
@@ -585,6 +591,8 @@ function openForm(id){
 }
 ['fAmount','fRate','fStart','fEnd'].forEach(id=>$('#'+id).addEventListener('input',updateHint));
 $('#fCancel').onclick=()=>closeSheet();
+$('#tInt').onclick=()=>{ $('#advFold').hidden=false; $('#fInterest').focus() };
+$('#tNote').onclick=()=>{ $('#advFold').hidden=false; $('#fNote').focus() };
 $('#fDelete').onclick=()=>{
   if(!editing)return;
   if(!confirm('删除这条存单？'))return;
