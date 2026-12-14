@@ -140,6 +140,21 @@ main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top))
   margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);
   font-size:12.5px;color:var(--muted);word-break:break-all;
 }
+.due-card{
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:11px 14px;margin-bottom:10px;
+}
+.due-card .dc-head{font-size:12.5px;font-weight:800;color:var(--ink);margin-bottom:4px}
+.due-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.due-row+.due-row{border-top:1px dashed var(--line)}
+.due-row .db{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.due-row .da{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
+.due-row .da small{font-size:10.5px;font-weight:400;color:var(--muted)}
+.due-row .dd{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.due-row .dl{font-size:11.5px;padding:2px 9px;border-radius:99px;white-space:nowrap;font-weight:700}
+.dl-red{background:color-mix(in oklab,var(--danger) 13%,var(--surface));color:var(--danger)}
+.dl-warn{background:var(--warn-soft);color:var(--warn)}
+.dl-dim{background:var(--surface-2);color:var(--muted)}
 .empty{
   margin-top:24px;padding:32px 16px;text-align:center;color:var(--muted);
   border:1.5px dashed var(--line);border-radius:var(--radius);font-size:14px;
@@ -285,6 +300,8 @@ body.locked{overflow:hidden}
     </div>
     <p class="sum-foot" id="sFoot"></p>
   </section>
+
+  <div id="dueCard" class="due-card" hidden></div>
 
   <div id="tabBar" class="tabbar" role="tablist" aria-label="分组"></div>
 
@@ -452,6 +469,7 @@ function render(){
   $('#sFoot').textContent=`进行中 ${act.length} 笔 · 已到期 ${mat.length} 笔（到期利息合计 ${fmt(matInt)} 元）· 月收益口径：本金×年利率÷12`;
 
   renderTabBar();
+  renderDueCard();
   const wrap=$('#groups');
   wrap.textContent='';
   if(!items.length){$('#empty').hidden=false;return}
@@ -463,8 +481,10 @@ function render(){
     byBank.get(i.bank).push(i);
   }
   const banks=[...byBank.keys()].sort((a,b)=>{
-    const ea=byBank.get(a)[0].end,eb=byBank.get(b)[0].end;
-    return ea<eb?-1:ea>eb?1:a.localeCompare(b);
+    /* 形态三：按组内最近到期日排前（含已到期存单的银行自然沉底） */
+    const ea=Math.min(...byBank.get(a).map(i=>parseD(i.end)));
+    const eb=Math.min(...byBank.get(b).map(i=>parseD(i.end)));
+    return ea-eb||a.localeCompare(b);
   });
   for(const b of banks){
     const list=byBank.get(b);
@@ -542,6 +562,29 @@ let editing=null;
 let selTab='__all';
 function tabName(id){const t=state.tabs.find(t=>t.id===id);return t?t.name:'';}
 function tabIdx(id){return state.tabs.findIndex(t=>t.id===id);}
+/* ---- 形态二：最近到期倒计时卡（进行中存单按到期日升序取前 3，红≤30天/橙≤90天/灰其余） ---- */
+function renderDueCard(){
+  const el=$('#dueCard');
+  if(!el)return;
+  const t=todayStr();
+  const list=state.items
+    .filter(i=>parseD(i.end)>=parseD(t))
+    .sort((a,b)=>a.end<b.end?-1:a.end>b.end?1:0)
+    .slice(0,3);
+  if(!list.length){el.hidden=true;el.textContent='';return}
+  el.hidden=false;
+  const rows=list.map(it=>{
+    const left=days(t,it.end);
+    const cls=left<=30?'dl-red':(left<=90?'dl-warn':'dl-dim');
+    const dl=left===0?'今天到期':`剩 ${left} 天`;
+    return `<div class="due-row"><span class="db">${esc(it.bank)}</span>`+
+      `<span class="da">${fmt(it.amount)}<small> 元</small></span>`+
+      `<span class="dd">${esc(it.end)}</span>`+
+      `<span class="dl ${cls}">${dl}</span></div>`;
+  }).join('');
+  el.innerHTML=`<div class="dc-head">⏰ 最近到期</div>${rows}`;
+}
+
 function renderTabBar(){
   const bar=$('#tabBar');
   if(!bar)return;
