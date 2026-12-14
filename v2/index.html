@@ -472,7 +472,7 @@ function render(){
     const isum=list.reduce((s,i)=>s+intOf(i),0);
     const sec=document.createElement('section');
     sec.className='bank';
-    sec.innerHTML=`<h2><span class="bname">${esc(b)}</span><span class="bmeta">${list.length} 笔 · 本金 ${fmt(sum)} 元 · 利息 ${fmt(isum)} 元</span></h2>`;
+    sec.innerHTML=`<h2><span class="bname">${esc(b)}</span><span class="bmeta">${list.length} 笔 · 本金 ${fmt(sum)} 元 · 利息 ${fmt(isum)} 元 · 共计 ${fmt(sum+isum)} 元</span></h2>`;
     for(const it of list){
       const st=statusOf(it),[sl,sc]=STATUS_META[st];
       const d=days(it.start,it.end);
