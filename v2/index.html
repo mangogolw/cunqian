@@ -112,9 +112,16 @@ main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top))
 .sum-foot{margin-top:12px;padding-top:8px;border-top:1px dashed var(--line);font-size:12px;color:var(--muted)}
 .bank{margin-top:22px}
 .bank h2{
-  display:flex;align-items:baseline;gap:8px;margin:0 0 10px;
+  display:flex;align-items:baseline;gap:8px;margin:0 0 4px;
   font-size:14px;font-weight:700;padding-left:9px;border-left:3px solid var(--accent);
 }
+.bhead .bname{white-space:nowrap}
+.bsums{padding-left:12px;margin-top:2px}
+.brow{display:flex;align-items:baseline;padding:2.5px 0;font-size:12.5px;color:var(--muted)}
+.brow span{width:3em;flex:none}
+.brow b{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--ink);font-weight:600;font-size:13px;white-space:nowrap}
+.brow b small{font-size:10.5px;font-weight:400;color:var(--muted)}
+.brow.t b{color:var(--accent);font-weight:800}
 .bank h2 .bmeta{font-size:12px;color:var(--muted);font-weight:400;font-variant-numeric:tabular-nums}
 .card{
   background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
@@ -124,6 +131,8 @@ main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top))
 .card:hover{transform:translateY(-1px)}
 .card:active{transform:scale(.985)}
 .card:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@keyframes cardFlash{0%{background:var(--accent-soft)}100%{background:var(--surface)}}
+.card.flash{outline:2px solid var(--accent);outline-offset:2px;animation:cardFlash 1.6s ease}
 .crow{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .crow .amt{margin-left:auto;font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
 .crow .amt small{font-size:11px;font-weight:400;color:var(--muted)}
@@ -145,7 +154,8 @@ main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top))
   box-shadow:var(--shadow);padding:11px 14px;margin-bottom:10px;
 }
 .due-card .dc-head{font-size:12.5px;font-weight:800;color:var(--ink);margin-bottom:4px}
-.due-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px}
+.due-row{display:flex;align-items:center;gap:8px;padding:5px 0;font-size:13px;cursor:pointer}
+.due-row:active{opacity:.6}
 .due-row+.due-row{border-top:1px dashed var(--line)}
 .due-row .db{font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .due-row .da{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
@@ -492,7 +502,12 @@ function render(){
     const isum=list.reduce((s,i)=>s+intOf(i),0);
     const sec=document.createElement('section');
     sec.className='bank';
-    sec.innerHTML=`<h2><span class="bname">${esc(b)}</span><span class="bmeta">${list.length} 笔 · 本金 ${fmt(sum)} 元 · 利息 ${fmt(isum)} 元 · 共计 ${fmt(sum+isum)} 元</span></h2>`;
+    sec.innerHTML=`<div class="bhead"><h2><span class="bname">${esc(b)}</span><span class="bmeta">${list.length} 笔</span></h2>`+
+      `<div class="bsums">`+
+      `<div class="brow"><span>本金</span><b>${fmt(sum)}<small> 元</small></b></div>`+
+      `<div class="brow"><span>利息</span><b>${fmt(isum)}<small> 元</small></b></div>`+
+      `<div class="brow t"><span>共计</span><b>${fmt(sum+isum)}<small> 元</small></b></div>`+
+      `</div></div>`;
     for(const it of list){
       const st=statusOf(it),[sl,sc]=STATUS_META[st];
       const d=days(it.start,it.end);
@@ -577,7 +592,7 @@ function renderDueCard(){
     const left=days(t,it.end);
     const cls=left<=30?'dl-red':(left<=90?'dl-warn':'dl-dim');
     const dl=left===0?'今天到期':`剩 ${left} 天`;
-    return `<div class="due-row"><span class="db">${esc(it.bank)}</span>`+
+    return `<div class="due-row" data-id="${it.id}"><span class="db">${esc(it.bank)}</span>`+
       `<span class="da">${fmt(it.amount)}<small> 元</small></span>`+
       `<span class="dd">${esc(it.end)}</span>`+
       `<span class="dl ${cls}">${dl}</span></div>`;
@@ -788,6 +803,23 @@ $('#dClose').onclick=()=>closeSheet();
 $('#tabDone').onclick=()=>closeSheet();
 $('#tabNewName').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();addTabFromDialog()}});
 $('#fab').onclick=()=>openForm();
+/* 点击「最近到期」行 → 自动切到该存单分组、滚动到卡片并高亮 */
+$('#dueCard').addEventListener('click',e=>{
+  const row=e.target.closest('.due-row');
+  if(!row)return;
+  const it=state.items.find(i=>i.id===row.dataset.id);
+  if(!it)return;
+  if(selTab!==it.tabId){selTab=it.tabId;render()}
+  requestAnimationFrame(()=>{
+    const card=document.querySelector('#groups .card[data-id="'+it.id+'"]');
+    if(!card)return;
+    card.scrollIntoView({behavior:'smooth',block:'center'});
+    card.classList.remove('flash');
+    void card.offsetWidth;
+    card.classList.add('flash');
+    setTimeout(()=>card.classList.remove('flash'),1800);
+  });
+});
 $('#groups').addEventListener('click',e=>{
   const c=e.target.closest('.card');
   if(c)openForm(c.dataset.id);
