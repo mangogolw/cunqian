@@ -956,14 +956,14 @@ async function setupFace(){
       user:{id:new TextEncoder().encode('cunqian-owner'),name:'cunqian-owner',displayName:'机主'},
       pubKeyCredParams:[{alg:-7,type:'public-key'},{alg:-257,type:'public-key'}],
       authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'preferred',userVerification:'required'},
-      timeout:60000
+      timeout:15000
     }});
     const idB64=btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
     localStorage.setItem(KEY_FACE,JSON.stringify({id:idB64,challenge:[...challenge].join(',')}));
     updateFaceBtns();
     alert('面容解锁已启用。锁屏时点「扫脸解锁」按钮即可进入，PIN 仍可作备用。');
   }catch(e){
-    alert('绑定失败 ['+(e.name||'Error')+']：'+(e.message||'无详细信息'));
+    alert('绑定失败 ['+(e.name||'Error')+']：'+(e.message||'系统未弹出面容界面')+'。请尝试用 Safari 打开本页重试；若 Safari 也失败，说明当前 iOS 版本限制了此功能，先用 PIN 保护。');
   }finally{
     btn.textContent=orig;btn.disabled=false;
   }
