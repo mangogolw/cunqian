@@ -945,6 +945,9 @@ async function unlockFace(){
 }
 async function setupFace(){
   if(!window.PublicKeyCredential){alert('此环境不支持面容解锁');return}
+  const btn=$('#btnFaceSetup');
+  const orig=btn.textContent;
+  btn.textContent='等待系统面容界面…';btn.disabled=true;
   try{
     const challenge=crypto.getRandomValues(new Uint8Array(32));
     const cred=await navigator.credentials.create({publicKey:{
@@ -958,8 +961,12 @@ async function setupFace(){
     const idB64=btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
     localStorage.setItem(KEY_FACE,JSON.stringify({id:idB64,challenge:[...challenge].join(',')}));
     updateFaceBtns();
-    alert('面容解锁已启用。锁屏时扫脸即可进入，PIN 仍可作备用。');
-  }catch(e){alert('绑定失败：'+(e.message||e))}
+    alert('面容解锁已启用。锁屏时点「扫脸解锁」按钮即可进入，PIN 仍可作备用。');
+  }catch(e){
+    alert('绑定失败 ['+(e.name||'Error')+']：'+(e.message||'无详细信息'));
+  }finally{
+    btn.textContent=orig;btn.disabled=false;
+  }
 }
 function doUnlock(){$('#lock').hidden=true}
 $('#lockForm').addEventListener('submit',async e=>{
