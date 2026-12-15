@@ -592,8 +592,10 @@ function renderDueCard(){
     const left=days(t,it.end);
     const cls=left<=30?'dl-red':(left<=90?'dl-warn':'dl-dim');
     const dl=left===0?'今天到期':`剩 ${left} 天`;
+    const tn=tabName(it.tabId)||'默认', tc=tabColor(it.tabId);
     return `<div class="due-row" data-id="${it.id}"><span class="db">${esc(it.bank)}</span>`+
-      `<span class="da">${fmt(it.amount)}<small> 元</small></span>`+
+      `<span class="chip" style="background:${tc[0]};color:${tc[1]}">${esc(tn)}</span>`+
+      `<span class="da">${fmtW(it.amount)}</span>`+
       `<span class="dd">${esc(it.end)}</span>`+
       `<span class="dl ${cls}">${dl}</span></div>`;
   }).join('');
