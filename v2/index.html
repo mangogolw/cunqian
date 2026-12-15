@@ -182,6 +182,8 @@ main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top))
 .lock input:focus{outline:2px solid var(--accent);outline-offset:1px}
 .lock .lerr{color:var(--danger);font-size:13px;min-height:1.2em;margin:0}
 .lock small{color:var(--muted);font-size:12px}
+@keyframes faceAttn{0%,100%{filter:brightness(1)}50%{filter:brightness(1.22)}}
+.btn.attn{animation:faceAttn 1.2s ease infinite}
 .btn-data{
   position:absolute;top:8px;right:10px;z-index:5;
   width:32px;height:32px;border-radius:10px;border:none;
@@ -920,7 +922,14 @@ function doLock(){
   if(getFaceRec())tryUnlockFace();
 }
 async function tryUnlockFace(){
-  if(await unlockFace())doUnlock();
+  if(await unlockFace()){doUnlock();return}
+  /* iOS 要求扫脸必须由用户点按触发,程序自动调用会被静默拒绝:失败时把按钮变成醒目引导 */
+  const btn=$('#btnFace');
+  if(!btn.hidden){
+    btn.textContent='👆 点按扫脸解锁';
+    btn.classList.add('attn');
+    setTimeout(()=>{btn.textContent='扫脸解锁 Face ID';btn.classList.remove('attn')},2800);
+  }
 }
 async function unlockFace(){
   const rec=getFaceRec();
